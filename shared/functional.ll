@@ -1,0 +1,43 @@
+target triple = "x86_64-pc-linux-gnu"
+
+
+define void @map_inplace(ptr %values, ptr %map, i64 %n) alwaysinline {
+entry:
+    br label %loop
+
+loop:
+    %i = phi i64 [ 0, %entry ], [ %i.0, %apply ]
+    %more = icmp ult i64 %i, %n
+    br i1 %more, label %apply, label %end
+
+apply:
+    %item_ptr = getelementptr inbounds ptr, ptr %values, i64 %i
+    %item = load ptr, ptr %item_ptr
+    call void %map(ptr %item)
+    %i.0 = add i64 %i, 1
+    br label %loop
+
+end:
+    ret void
+}
+
+; provides map function with its indexand the elm
+define void @imap_inplace(ptr %values, ptr %map, i64 %n) alwaysinline {
+entry:
+    br label %loop
+
+loop:
+    %i = phi i64 [ 0, %entry ], [ %i.0, %apply ]
+    %more = icmp ult i64 %i, %n
+    br i1 %more, label %apply, label %end
+
+apply:
+    %item_ptr = getelementptr inbounds ptr, ptr %values, i64 %i
+    %item = load ptr, ptr %item_ptr
+    call void %map(i64 %i, ptr %item)
+    %i.0 = add i64 %i, 1
+    br label %loop
+
+end:
+    ret void
+}
