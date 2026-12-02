@@ -1,5 +1,3 @@
-target triple = "x86_64-pc-linux-gnu"
-
 declare i32 @atoi(ptr) nounwind willreturn
 declare ptr @calloc(i64, i64) nounwind willreturn
 

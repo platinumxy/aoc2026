@@ -1,5 +1,3 @@
-target triple = "x86_64-pc-linux-gnu"
-
 ; libc 
 declare i32 @printf(ptr, ...) nounwind
 declare i64 @strlen(ptr) nounwind 

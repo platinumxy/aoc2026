@@ -1,5 +1,3 @@
-target triple = "x86_64-pc-linux-gnu"
-
 declare i32 @open(ptr, i32, ...) nounwind
 declare i64 @lseek(i32, i64, i32) nounwind
 declare i64 @read(i32, ptr, i64) nounwind

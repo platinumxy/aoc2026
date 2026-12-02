@@ -2,7 +2,9 @@ CLANG ?= clang
 LLVM_LINK ?= llvm-link
 BUILD_DIR := $(CURDIR)/build
 COMMANDS := build run build_opt run_opt clean
-LLVM_ARCH_FLAGS := -m64 -target x86_64-pc-linux-gnu
+LLVM_ARCH_FLAGS := -m64 -Wno-override-module -ffunction-sections -fdata-sections
+LINK_FLAGS := -Wl,--gc-sections
+OPT_FLAGS := -O3 -ffast-math -march=native -mtune=native -flto -fno-plt
 HOST_ARCH := $(shell uname -m 2>/dev/null)
 DAY_INPUT := $(or $(DAY),$(filter-out $(COMMANDS),$(MAKECMDGOALS)))
 DAY_DIR := $(if $(filter day%,$(DAY_INPUT)),$(DAY_INPUT),day$(DAY_INPUT))
@@ -28,7 +30,7 @@ build:
 	@test -n "$(DAY_SOURCES)" || { echo "No .ll files found in $(DAY_DIR)"; exit 2; }
 	@mkdir -p "$(BUILD_DIR)"
 	@cd "$(DAY_DIR)" && $(LLVM_LINK) *.ll $(SHARED_SOURCES) -o "$(BUILD_DIR)/$(PROGRAM).bc"
-	@$(CLANG) $(LLVM_ARCH_FLAGS) "$(BUILD_DIR)/$(PROGRAM).bc" -o "$(BUILD_DIR)/$(PROGRAM)"
+	@$(CLANG) $(LLVM_ARCH_FLAGS) $(LINK_FLAGS) "$(BUILD_DIR)/$(PROGRAM).bc" -o "$(BUILD_DIR)/$(PROGRAM)"
 
 build_opt:
 	@test -n "$(DAY_INPUT)" || { echo "Usage: make build_opt <day-number>"; exit 2; }
@@ -36,7 +38,7 @@ build_opt:
 	@test -n "$(DAY_SOURCES)" || { echo "No .ll files found in $(DAY_DIR)"; exit 2; }
 	@mkdir -p "$(BUILD_DIR)"
 	@cd "$(DAY_DIR)" && $(LLVM_LINK) *.ll $(SHARED_SOURCES) -o "$(BUILD_DIR)/$(PROGRAM).bc"
-	@$(CLANG) $(LLVM_ARCH_FLAGS) -O3 "$(BUILD_DIR)/$(PROGRAM).bc" -o "$(BUILD_DIR)/$(PROGRAM)"
+	@$(CLANG) $(LLVM_ARCH_FLAGS) $(OPT_FLAGS) $(LINK_FLAGS) "$(BUILD_DIR)/$(PROGRAM).bc" -o "$(BUILD_DIR)/$(PROGRAM)"
 
 run: build
 	@cd "$(DAY_DIR)" && "$(BUILD_DIR)/$(PROGRAM)"

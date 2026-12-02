@@ -1,5 +1,3 @@
-target triple = "x86_64-pc-linux-gnu"
-
 %indexed_value = type { i64, i64 }
 
 declare ptr @calloc(i64, i64) nounwind willreturn
