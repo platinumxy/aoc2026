@@ -21,6 +21,29 @@ end:
     ret void
 }
 
+
+define void @map_over_i8(ptr %values, ptr %map, i64 %n) alwaysinline {
+entry:
+    br label %loop
+
+loop:
+    %i = phi i64 [ 0, %entry ], [ %i.next, %apply ]
+    %more = icmp ult i64 %i, %n
+    br i1 %more, label %apply, label %end
+
+apply:
+    %item_ptr = getelementptr inbounds i8, ptr %values, i64 %i
+    %item = load i8, ptr %item_ptr
+    %mapped = call i8 %map(i8 %item)
+    store i8 %mapped, ptr %item_ptr
+
+    %i.next = add i64 %i, 1
+    br label %loop
+
+end:
+    ret void
+}
+
 ; provides map function with its indexand the elm
 define void @imap_inplace(ptr %values, ptr %map, i64 %n) alwaysinline {
 entry:

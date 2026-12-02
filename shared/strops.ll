@@ -1,4 +1,3 @@
-
 target triple = "x86_64-pc-linux-gnu"
 
 declare ptr @calloc(i64, i64) nounwind willreturn
@@ -87,6 +86,33 @@ count_char:
     %inc = zext i1 %is_target to i64
     %count.0 = add i64 %count, %inc
     %i.0 = add i64 %i, 1
+    br label %loop
+
+end:
+    ret i64 %count
+}
+
+define i64 @bounded_char_count(ptr %input, i64 %n, i8 %target) {
+entry:
+    br label %loop
+
+loop:
+    %i = phi i64 [ 0, %entry ], [ %i.0, %count_char ]
+    %count = phi i64 [ 0, %entry ], [ %count.0, %count_char ]
+
+    %is_end = icmp uge i64 %i, %n
+    br i1 %is_end, label %end, label %count_char
+
+count_char:
+    %char_ptr = getelementptr inbounds i8, ptr %input, i64 %i
+    %char = load i8, ptr %char_ptr
+
+    %is_target = icmp eq i8 %char, %target
+    %inc = zext i1 %is_target to i64
+
+    %count.0 = add i64 %count, %inc
+    %i.0 = add i64 %i, 1
+
     br label %loop
 
 end:

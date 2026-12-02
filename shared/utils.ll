@@ -3,6 +3,8 @@ target triple = "x86_64-pc-linux-gnu"
 %indexed_value = type { i64, i64 }
 
 declare ptr @calloc(i64, i64) nounwind willreturn
+declare i32 @printf(ptr, ...) nounwind
+declare void @exit(i32) nounwind noreturn
 
 define ptr @sort_i16_with_indices(ptr %values, i64 %n) {
 entry:
@@ -85,4 +87,11 @@ return_sorted:
 
 error:
     ret ptr null
+}
+
+@panic_fmt = private unnamed_addr constant [25 x i8] c"Something went wrong %d\0A\00"
+define void @panic(i32 %err_code) noreturn {
+  call i32 @printf(ptr @panic_fmt, i32 %err_code) 
+  call void @exit(i32 %err_code)
+  unreachable
 }
