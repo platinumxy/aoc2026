@@ -1,3 +1,5 @@
+target triple = "x86_64-pc-linux-gnu"
+
 declare ptr @calloc(i64, i64) nounwind willreturn
 declare void @free(ptr) nounwind
 declare i64 @strlen(ptr) readonly nounwind willreturn

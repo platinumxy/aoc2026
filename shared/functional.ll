@@ -1,3 +1,4 @@
+target triple = "x86_64-pc-linux-gnu"
 
 define void @map_inplace(ptr %values, ptr %map, i64 %n) alwaysinline {
 entry:
