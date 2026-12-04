@@ -30,7 +30,7 @@ build:
 	@test -n "$(DAY_SOURCES)" || { echo "No .ll files found in $(DAY_DIR)"; exit 2; }
 	@mkdir -p "$(BUILD_DIR)"
 	@cd "$(DAY_DIR)" && $(LLVM_LINK) *.ll $(SHARED_SOURCES) -o "$(BUILD_DIR)/$(PROGRAM).bc"
-	@$(CLANG) $(LLVM_ARCH_FLAGS) $(LINK_FLAGS) "$(BUILD_DIR)/$(PROGRAM).bc" -o "$(BUILD_DIR)/$(PROGRAM)"
+	@$(CLANG) $(LLVM_ARCH_FLAGS) -O0 $(LINK_FLAGS) "$(BUILD_DIR)/$(PROGRAM).bc" -o "$(BUILD_DIR)/$(PROGRAM)"
 
 build_opt:
 	@test -n "$(DAY_INPUT)" || { echo "Usage: make build_opt <day-number>"; exit 2; }

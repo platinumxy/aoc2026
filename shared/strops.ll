@@ -8,7 +8,7 @@ declare ptr @strcpy(ptr, ptr) nounwind willreturn
 declare i64 @strcspn(ptr, ptr) nounwind
 declare ptr @memcpy(ptr, ptr, i64)
 
-define ptr @split_string(ptr %input, i8 %delim, ptr %out_n) {
+define { ptr, i64 } @split_string(ptr %input, i8 %delim) {
     %n_delims = call i64 @char_count(ptr %input, i8 %delim)
     %n_parts = add i64 %n_delims, 1
     %n_ptrs = add i64 %n_parts, 1
@@ -54,21 +54,17 @@ loop_prolog:
     %i.0 = add i64 %i, 1
     br label %loop
 
-end: 
-    %has_out_n = icmp ne ptr %out_n, null
-    br i1 %has_out_n, label %store_len, label %ret
-store_len:
-    store i64 %n_parts, ptr %out_n
-    br label %ret
-ret:
-    ret ptr %parts
+end:
+    %ret.0 = insertvalue { ptr, i64 } poison, ptr %parts, 0
+    %ret.1 = insertvalue { ptr, i64 } %ret.0, i64 %n_parts, 1
+    ret { ptr, i64 } %ret.1
 
 err_str_buff:
     call void @free(ptr %buf)
     br label %err
 err:
     call void @free(ptr %parts)
-    ret ptr null
+    ret { ptr, i64 } zeroinitializer
 }
 
 define i64 @char_count(ptr %input, i8 %target) {
@@ -93,6 +89,46 @@ count_char:
 
 end:
     ret i64 %count
+}
+
+define ptr @remove_char(ptr %input, i8 %target) {
+entry:
+    %n = call i64 @strlen(ptr %input)
+    %n_target = call i64 @char_count(ptr %input, i8 %target)
+    %n_kept = sub i64 %n, %n_target
+    %buf_size = add i64 %n_kept, 1
+    %buf = call ptr @calloc(i64 1, i64 %buf_size)
+    %failed = icmp eq ptr %buf, null
+    br i1 %failed, label %err, label %loop
+
+loop:
+    %i = phi i64 [ 0, %entry ], [ %i.next, %loop_prolog ]
+    %j = phi i64 [ 0, %entry ], [ %j.next, %loop_prolog ]
+    %src_ptr = getelementptr inbounds i8, ptr %input, i64 %i
+    %char = load i8, ptr %src_ptr
+    %is_end = icmp eq i8 %char, 0
+    br i1 %is_end, label %end, label %check_target
+
+check_target:
+    %is_target = icmp eq i8 %char, %target
+    br i1 %is_target, label %loop_prolog, label %store
+
+store:
+    %dst_ptr = getelementptr inbounds i8, ptr %buf, i64 %j
+    store i8 %char, ptr %dst_ptr
+    %j.stored = add i64 %j, 1
+    br label %loop_prolog
+
+loop_prolog:
+    %j.next = phi i64 [ %j, %check_target ], [ %j.stored, %store ]
+    %i.next = add i64 %i, 1
+    br label %loop
+
+end:
+    ret ptr %buf
+
+err:
+    ret ptr null
 }
 
 define i64 @bounded_char_count(ptr %input, i64 %n, i8 %target) {

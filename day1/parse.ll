@@ -7,7 +7,7 @@ declare ptr @calloc(i64, i64) nounwind willreturn
 declare ptr @load_file(ptr)
 
 ; shared::strops
-declare ptr @split_string(ptr, i8, ptr)
+declare { ptr, i64 } @split_string(ptr, i8)
 declare void @imap_inplace(ptr, ptr, i64)
 
 ; shared::utils
@@ -25,9 +25,9 @@ entry:
     br i1 %file_failed, label %error, label %split
 
 split:
-    %n_ptr = alloca i64
-    %lines = call ptr @split_string(ptr %file, i8 10, ptr %n_ptr)
-    %n = load i64, ptr %n_ptr
+    %result = call { ptr, i64 } @split_string(ptr %file, i8 10)
+    %lines = extractvalue { ptr, i64 } %result, 0
+    %n = extractvalue { ptr, i64 } %result, 1
     %lines_failed = icmp eq ptr %lines, null
     br i1 %lines_failed, label %error, label %parse
 
