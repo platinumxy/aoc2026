@@ -1,9 +1,12 @@
 target triple = "x86_64-pc-linux-gnu"
 
+; libc
 declare ptr @calloc(i64, i64) nounwind willreturn
 declare void @free(ptr) nounwind
 declare i64 @strlen(ptr) readonly nounwind willreturn
 declare ptr @strcpy(ptr, ptr) nounwind willreturn
+declare i64 @strcspn(ptr, ptr) nounwind
+declare ptr @memcpy(ptr, ptr, i64)
 
 define ptr @split_string(ptr %input, i8 %delim, ptr %out_n) {
     %n_delims = call i64 @char_count(ptr %input, i8 %delim)
@@ -117,4 +120,38 @@ count_char:
 
 end:
     ret i64 %count
+}
+
+@newline = private constant [2 x i8] c"\0A\00"
+%Grid = type { ptr, i64, i64 }
+define %Grid @parse_grid(ptr %input) {
+entry:
+  %line_cnt = call i64 @char_count(ptr %input, i8 10)
+  %line_len = call i64 @strcspn(ptr %input, ptr @newline)
+  %line_len.real = add i64 %line_len, 1
+  %raw_buff = call ptr @calloc(i64 %line_cnt, i64 %line_len)
+  br label %loop
+
+loop:
+  %i = phi i64 [0, %entry], [%i.1, %loop_body]
+  %cond = icmp slt i64 %i, %line_cnt
+  br i1 %cond, label %loop_body, label %return
+loop_body:
+  
+  %src_addr = mul i64 %i, %line_len.real
+  %src_ptr = getelementptr i8, ptr %input, i64 %src_addr 
+  %dst_addr = mul i64 %i, %line_len
+  %dst_ptr = getelementptr i8, ptr %raw_buff, i64 %dst_addr
+
+  call ptr @memcpy(ptr %dst_ptr, ptr %src_ptr, i64 %line_len)
+
+  %i.1 = add i64 %i, 1 
+  br label %loop 
+
+return:
+  %r0 = insertvalue %Grid poison, ptr %raw_buff, 0
+  %r1 = insertvalue %Grid %r0, i64 %line_cnt, 1
+  %r2 = insertvalue %Grid %r1, i64 %line_len, 2
+
+  ret %Grid %r2 
 }

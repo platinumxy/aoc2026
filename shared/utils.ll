@@ -2,6 +2,7 @@ target triple = "x86_64-pc-linux-gnu"
 
 %indexed_value = type { i64, i64 }
 
+; libc
 declare ptr @calloc(i64, i64) nounwind willreturn
 declare i32 @printf(ptr, ...) nounwind
 declare void @exit(i32) nounwind noreturn
