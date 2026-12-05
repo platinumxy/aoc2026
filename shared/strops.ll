@@ -131,6 +131,34 @@ err:
     ret ptr null
 }
 
+define void @replace_char(ptr %input, i8 %target, i8 %replacement) {
+entry:
+    br label %loop
+
+loop:
+    %i = phi i64 [ 0, %entry ], [ %i.next, %advance ]
+    %char_ptr = getelementptr inbounds i8, ptr %input, i64 %i
+    %char = load i8, ptr %char_ptr
+    %is_end = icmp eq i8 %char, 0
+    br i1 %is_end, label %end, label %check_target
+
+check_target:
+    %is_target = icmp eq i8 %char, %target
+    br i1 %is_target, label %replace, label %advance
+
+replace:
+    store i8 %replacement, ptr %char_ptr
+    br label %advance
+
+advance:
+    %i.next = add i64 %i, 1
+    br label %loop
+
+end:
+    ret void
+}
+
+
 define i64 @bounded_char_count(ptr %input, i64 %n, i8 %target) {
 entry:
     br label %loop

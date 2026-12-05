@@ -17,7 +17,7 @@ def preform_instr(val: str, instr: str) -> str:
         return val[:-1]
         
     if instr[1] == "*":
-            return str(int(val) * int(instr[2]))
+        return str(int(val) * int(instr[2]))
         
     if instr[1] == "/":
         return str(floor(int(val) / int(instr[2]))) 
