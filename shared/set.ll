@@ -4,6 +4,8 @@ target triple = "x86_64-pc-linux-gnu"
 declare void @qsort(ptr, i64, i64, ptr) nounwind willreturn
 declare noalias ptr @calloc(i64, i64) allocsize(0, 1) nounwind willreturn
 declare void @free(ptr nocapture) nounwind willreturn
+
+; llvm::intrinsics
 declare void @llvm.memmove.p0.p0.i64(ptr nocapture writeonly, ptr nocapture readonly, i64, i1 immarg)
 
 @default_set_size = private unnamed_addr constant i64 32
@@ -50,28 +52,68 @@ define void @set_free(%Set* nocapture %set) nounwind willreturn {
 }
 
 define void @set_insert(%Set* nocapture %set, ptr nocapture %element) {
+entry:
     %elm_size.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 0
+    %cmp_func.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 1
     %capacity.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 2
     %buffer.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 3
     %used.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 4
 
     %elm_size = load i64, ptr %elm_size.ptr
-    %capacity = load i64, ptr %capacity.ptr
+    %cmp_func = load ptr, ptr %cmp_func.ptr
     %used = load i64, ptr %used.ptr
+    br label %search
 
+search:
+    %low = phi i64 [ 0, %entry ], [ %low.next, %move_right ], [ %low, %move_left ]
+    %high = phi i64 [ %used, %entry ], [ %high, %move_right ], [ %mid, %move_left ]
+    %not_done = icmp ult i64 %low, %high
+    br i1 %not_done, label %compare_item, label %check_capacity
+
+compare_item:
+    %distance = sub i64 %high, %low
+    %half = lshr i64 %distance, 1
+    %mid = add i64 %low, %half
+    %offset = mul i64 %mid, %elm_size
+    %search.buffer = load ptr, ptr %buffer.ptr
+    %mid_ptr = getelementptr inbounds i8, ptr %search.buffer, i64 %offset
+    %cmp_result = call i32 %cmp_func(ptr %mid_ptr, ptr %element)
+    %is_equal = icmp eq i32 %cmp_result, 0
+    br i1 %is_equal, label %already_present, label %compare
+
+compare:
+    %is_less = icmp slt i32 %cmp_result, 0
+    br i1 %is_less, label %move_right, label %move_left
+
+move_right:
+    %low.next = add i64 %mid, 1
+    br label %search
+
+move_left:
+    br label %search
+
+already_present:
+    ret void
+
+check_capacity:
+    %capacity = load i64, ptr %capacity.ptr
     %is_full = icmp eq i64 %used, %capacity
     br i1 %is_full, label %set_expand, label %insert
 set_expand:
     call void @set_expand(ptr %set)
     br label %insert
 insert:
-    %buffer = load ptr, ptr %buffer.ptr
-    %insert_offset = mul i64 %used, %elm_size
-    %insert_ptr = getelementptr inbounds i8, ptr %buffer, i64 %insert_offset
+    %insert.buffer = load ptr, ptr %buffer.ptr
+    %insert_offset = mul i64 %low, %elm_size
+    %insert_ptr = getelementptr inbounds i8, ptr %insert.buffer, i64 %insert_offset
+    %next_offset = add i64 %insert_offset, %elm_size
+    %next_ptr = getelementptr inbounds i8, ptr %insert.buffer, i64 %next_offset
+    %tail_count = sub i64 %used, %low
+    %tail_size = mul i64 %tail_count, %elm_size
+    call void @llvm.memmove.p0.p0.i64(ptr %next_ptr, ptr %insert_ptr, i64 %tail_size, i1 false)
     call void @llvm.memmove.p0.p0.i64(ptr %insert_ptr, ptr %element, i64 %elm_size, i1 false)
     %used.new = add i64 %used, 1
     store i64 %used.new, ptr %used.ptr
-    call void @set_dedupe(ptr %set)
     ret void
 }
 

@@ -27,6 +27,9 @@ declare { ptr, i64 } @split_string(ptr, i8)
 @itoa_decimal_format = private unnamed_addr constant [3 x i8] c"%d\00"
 @itoa_octal_format = private unnamed_addr constant [3 x i8] c"%o\00"
 
+; llvm intrinsics
+declare void @llvm.memmove.p0.p0.i64(ptr nocapture writeonly, ptr nocapture readonly, i64, i1 immarg)
+
 define ptr @itoa(i32 %value, ptr %buffer, i64 %base) {
 entry:
     %is_octal = icmp eq i64 %base, 8
@@ -209,9 +212,13 @@ calc_sum:
 
 
 define i64 @task2(ptr %instrs, i64 %n) {
-    %scratch = alloca [32 x i8]
-    %scratch.ptr = getelementptr inbounds [32 x i8], ptr %scratch, i64 0, i64 0
+    %scratch = alloca [16 x i8]
+    %scratch.ptr = getelementptr inbounds [16 x i8], ptr %scratch, i64 0, i64 0
     
+    %current_str = alloca [16 x i8]
+    %current_str.ptr = getelementptr inbounds [16 x i8], ptr %current_str, i64 0, i64 0
+
+
     %number.ptr = alloca i64
     %new_value.ptr = alloca i64
 
@@ -229,11 +236,13 @@ visit_loop:
 visit:
     %value = load i64, ptr %number.ptr
     %value.i32 = trunc i64 %value to i32
+    call void @itoa(i32 %value.i32, ptr %current_str.ptr, i64 10) 
+
     br label %loop_i
 loop_i:
     %i = phi i64 [ 0, %visit ], [ %i.next, %loop_i.end ]
     ; must refresh the statch after each iter
-    call void @itoa(i32 %value.i32, ptr %scratch.ptr, i64 10) 
+    call void @llvm.memmove.p0.p0.i64(ptr %scratch.ptr, ptr %current_str.ptr, i64 16, i1 false)
     %i.more = icmp ult i64 %i, %n
     br i1 %i.more, label %loop_i.body, label %visit_end
 loop_i.body:
