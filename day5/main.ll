@@ -12,6 +12,8 @@ declare i32 @printf(ptr, ...) nounwind
 declare noalias %Set* @set_new(i64 %elm_size, ptr %cmp_func) nounwind willreturn
 declare void @set_insert(%Set* nocapture %set, ptr nocapture %element)
 declare i1 @set_pop(%Set* nocapture %set, ptr nocapture %element)
+declare i64 @set_sum(%Set* nocapture %set)
+declare i1 @set_contains(%Set* nocapture %set, ptr nocapture %element)
 declare void @set_free(%Set* nocapture %set) nounwind willreturn
 declare i32 @default_cmp_i64(ptr %lhs.ptr, ptr %rhs.ptr)
 
@@ -43,8 +45,12 @@ define i32 @main() {
     %packed_split = call { ptr, i64 } @split_string(ptr @input, i8 32)
     %instrs = extractvalue { ptr, i64 } %packed_split, 0
     %n = extractvalue { ptr, i64 } %packed_split, 1
+    
     %task1_result = call i64 @task1(ptr %instrs, i64 %n)
     call i32 (ptr, ...) @printf(ptr @part_one_format, i64 %task1_result)
+    
+    %task2_result = call i64 @task2(ptr %instrs, i64 %n)
+    call i32 (ptr, ...) @printf(ptr @part_two_format, i64 %task2_result)
     ret i32 0
 }
 
@@ -128,7 +134,6 @@ entry:
     %scratch.ptr = getelementptr inbounds [32 x i8], ptr %scratch, i64 0, i64 0
     %scratch.end = getelementptr inbounds i8, ptr %scratch.ptr, i64 1
     %number.ptr = alloca i64
-    %sum.ptr = alloca i64
 
     %seen = call %Set* @set_new(i64 8, ptr @default_cmp_i64)
     store i64 0, ptr %number.ptr
@@ -196,20 +201,66 @@ i.end:
     %i.next = add i64 %i, 1
     br label %i.loop
 
-calc_sum: 
-    store i64 0, ptr %sum.ptr
-    br label %sum.loop
-sum.loop:
-    %has.value = call i1 @set_pop(%Set* %seen, ptr %number.ptr)
-    br i1 %has.value, label %sum.add, label %sum.done
-sum.add:
-    %value = load i64, ptr %number.ptr
-    %sum = load i64, ptr %sum.ptr
-    %sum.next = add i64 %sum, %value
-    store i64 %sum.next, ptr %sum.ptr
-    br label %sum.loop
-sum.done:
+calc_sum:
+    %result = call i64 @set_sum(%Set* %seen)
     call void @set_free(%Set* %seen)
-    %result = load i64, ptr %sum.ptr
+    ret i64 %result
+}
+
+
+define i64 @task2(ptr %instrs, i64 %n) {
+    %scratch = alloca [32 x i8]
+    %scratch.ptr = getelementptr inbounds [32 x i8], ptr %scratch, i64 0, i64 0
+    
+    %number.ptr = alloca i64
+    %new_value.ptr = alloca i64
+
+    %seen = call %Set* @set_new(i64 8, ptr @default_cmp_i64)
+    %to_visit = call %Set* @set_new(i64 8, ptr @default_cmp_i64)
+    store i64 0, ptr %number.ptr
+    call void @set_insert(%Set* %seen, ptr %number.ptr)
+    call void @set_insert(%Set* %to_visit, ptr %number.ptr)
+    br label %visit_loop
+
+visit_loop:
+    %has.value = call i1 @set_pop(%Set* %to_visit, ptr %number.ptr)
+    br i1 %has.value, label %visit, label %done
+
+visit:
+    %value = load i64, ptr %number.ptr
+    %value.i32 = trunc i64 %value to i32
+    br label %loop_i
+loop_i:
+    %i = phi i64 [ 0, %visit ], [ %i.next, %loop_i.end ]
+    ; must refresh the statch after each iter
+    call void @itoa(i32 %value.i32, ptr %scratch.ptr, i64 10) 
+    %i.more = icmp ult i64 %i, %n
+    br i1 %i.more, label %loop_i.body, label %visit_end
+loop_i.body:
+    %instr.i.ptr = getelementptr inbounds ptr, ptr %instrs, i64 %i
+    %instr.i = load ptr, ptr %instr.i.ptr
+    call void @preform_instr(ptr %scratch.ptr, ptr %instr.i)
+    %new_value.i32 = call i32 @atoi(ptr %scratch.ptr)
+    %new_value = sext i32 %new_value.i32 to i64
+    store i64 %new_value, ptr %new_value.ptr
+    %been_seen.0 = call i1 @set_contains(%Set* %seen, ptr %new_value.ptr)
+    %been_seen.1 = icmp ugt i64 %new_value, 9999
+    %been_seen = or i1 %been_seen.0, %been_seen.1
+    br i1 %been_seen, label %loop_i.end, label %new
+new:
+    call void @set_insert(%Set* %seen, ptr %new_value.ptr)
+    call void @set_insert(%Set* %to_visit, ptr %new_value.ptr)
+    br label %loop_i.end
+
+loop_i.end:
+    %i.next = add i64 %i, 1
+    br label %loop_i
+visit_end:
+    br label %visit_loop
+
+done:
+    %result = call i64 @set_sum(%Set* %seen)
+    call void @set_free(%Set* %seen)
+    call void @set_free(%Set* %to_visit)
     ret i64 %result
 }

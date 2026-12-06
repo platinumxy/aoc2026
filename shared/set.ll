@@ -97,6 +97,60 @@ empty:
     ret i1 false
 }
 
+define i64 @set_sum(%Set* nocapture %set) {
+entry:
+    %elm_size.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 0
+    %buffer.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 3
+    %used.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 4
+
+    %elm_size = load i64, ptr %elm_size.ptr
+    %buffer = load ptr, ptr %buffer.ptr
+    %used = load i64, ptr %used.ptr
+    %is_i8 = icmp eq i64 %elm_size, 1
+    br i1 %is_i8, label %sum_i8.loop, label %check_i64
+
+check_i64:
+    %is_i64 = icmp eq i64 %elm_size, 8
+    br i1 %is_i64, label %sum_i64.loop, label %invalid_size
+
+sum_i8.loop:
+    %i8.index = phi i64 [ 0, %entry ], [ %i8.index.next, %sum_i8.body ]
+    %i8.sum = phi i64 [ 0, %entry ], [ %i8.sum.next, %sum_i8.body ]
+    %i8.has_more = icmp ult i64 %i8.index, %used
+    br i1 %i8.has_more, label %sum_i8.body, label %sum_i8.done
+
+sum_i8.body:
+    %i8.ptr = getelementptr inbounds i8, ptr %buffer, i64 %i8.index
+    %i8.value = load i8, ptr %i8.ptr
+    %i8.value.extended = sext i8 %i8.value to i64
+    %i8.sum.next = add i64 %i8.sum, %i8.value.extended
+    %i8.index.next = add i64 %i8.index, 1
+    br label %sum_i8.loop
+
+sum_i8.done:
+    ret i64 %i8.sum
+
+sum_i64.loop:
+    %i64.index = phi i64 [ 0, %check_i64 ], [ %i64.index.next, %sum_i64.body ]
+    %i64.sum = phi i64 [ 0, %check_i64 ], [ %i64.sum.next, %sum_i64.body ]
+    %i64.has_more = icmp ult i64 %i64.index, %used
+    br i1 %i64.has_more, label %sum_i64.body, label %sum_i64.done
+
+sum_i64.body:
+    %i64.offset = mul i64 %i64.index, 8
+    %i64.ptr = getelementptr inbounds i8, ptr %buffer, i64 %i64.offset
+    %i64.value = load i64, ptr %i64.ptr
+    %i64.sum.next = add i64 %i64.sum, %i64.value
+    %i64.index.next = add i64 %i64.index, 1
+    br label %sum_i64.loop
+
+sum_i64.done:
+    ret i64 %i64.sum
+
+invalid_size:
+    unreachable
+}
+
 define i1 @set_contains(%Set* nocapture %set, ptr nocapture %element) {
  entry:
     %elm_size.ptr = getelementptr inbounds %Set, ptr %set, i32 0, i32 0
